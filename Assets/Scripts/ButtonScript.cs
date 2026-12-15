@@ -6,25 +6,55 @@ public class ButtonScript : MonoBehaviour
 {
     private Button button;
     public TMP_Text Textbox;
+    public int butX;
+    public int butY;
+
     private void Awake()
     {
         button = GetComponent<Button>();
         if (button != null)
         {
-            button.onClick.AddListener(buttonPressed);
+            button.onClick.AddListener(ButtonPressed);
         }
         
+        
     }
-    public void buttonPressed()
+    public void ButtonPressed()
     {
-        Debug.Log("Button Pressed");
-        //Textbox = transform.GetComponentInChildren<TMP_Text>();
-        if (ButtonMerger.Instance.BottomNumber != 0)
+        byte value = ButtonMerger.Instance.BottomNumber;
+        //Debug.Log(value);
+        if (value != 0)
         {
-            Textbox.color = Color.blue;
-            Textbox.alpha = 1f;
-            Textbox.text = ButtonMerger.Instance.BottomNumber.ToString();
+            if (CheckSolution(value))
+            {
+                Textbox.color = Color.blue;
+                Textbox.alpha = 1f;
+                Textbox.text = value.ToString();
+                Textbox.SetText("{0}",value);
+                Destroy(gameObject);
+            }
+            else
+            {
+                Textbox.color = Color.red;
+                Textbox.alpha = 1f;
+                Textbox.text = value.ToString();
+                Textbox.SetText("{0}",value);
+            }
+            
 
+        }
+    }
+
+    private bool CheckSolution(byte value)
+    {
+        Debug.Log($"{butX},{butY} = {Sudoku.Instance.Possibility[butY,butX]}");
+        if (Sudoku.Instance.Possibility[butY,butX].Contains(value))
+        {
+            return true;
+        }
+        else
+        {
+            return false;
         }
     }
 }

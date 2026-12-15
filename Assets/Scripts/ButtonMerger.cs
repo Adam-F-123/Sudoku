@@ -17,7 +17,7 @@ public class ButtonMerger : MonoBehaviour
     public static ButtonMerger Instance{get;private set;}
     public BottomLineButtonScript BLBS;
     public GameObject BtLine;
-    public bool DoubleSelect = false;
+    public bool select = false;
     public byte NumberSelected = 1;
     public byte BottomNumber;
     private int lastDoubSelect = -1;
@@ -35,22 +35,21 @@ public class ButtonMerger : MonoBehaviour
 
     public void BottomButtonClick(int SolveNum)
     {
-        float timeSinceLastClick = Time.unscaledTime - lastClickTime;
+        // float timeSinceLastClick = Time.unscaledTime - lastClickTime;
 
-        if(timeSinceLastClick <= 0.4f)
+        if(BottomNumber == (byte)SolveNum)
         {
-            BottomNumber = (byte)SolveNum;
-            DoubleSelect = true;
-            SetButtonAlpha(0.4f, SolveNum-1);
-            Debug.Log(BottomNumber);
+            BottomNumber = 0;
+            select = false;
+            SetButtonAlpha(0f, SolveNum-1);
+            BLBS.emphasizeSelect(1f,SolveNum);
         }
         else
         {
-            DoubleSelect = false;
-            BottomNumber = 0;
-            SetButtonAlpha(0f, SolveNum-1);
+            select = true;
+            BottomNumber = (byte)SolveNum;
+            SetButtonAlpha(0.4f, SolveNum-1);
             BLBS.emphasizeSelect(0.4f,SolveNum);
-            Debug.Log("TryAgain");
         }
 
         lastClickTime = Time.unscaledTime;

@@ -5,7 +5,7 @@ using Unity.VisualScripting;
 using TMPro;
 //using UnityEngine.EventSystems;
 
-public class BottomLineButtonScript : MonoBehaviour , IDeselectHandler
+public class BottomLineButtonScript : MonoBehaviour //, IDeselectHandler
 {
     [SerializeField] byte BottomNumber;
     public GameObject GridObject;
@@ -17,13 +17,10 @@ public class BottomLineButtonScript : MonoBehaviour , IDeselectHandler
     //     }
     // }
 
-    public void OnDeselect(BaseEventData eventData)
-    {
-        if (!ButtonMerger.Instance.DoubleSelect)
-        {
-            emphasizeSelect(1f, BottomNumber);
-        }
-    }
+    // public void OnDeselect(BaseEventData eventData)
+    // {
+    //     //emphasizeSelect(1f, BottomNumber);
+    // }
 //     private void Awake()
 //     {
 //         button = GetComponent<Button>();
