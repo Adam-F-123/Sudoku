@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sudoku</title>
+<style>
+body{margin:0;min-height:100vh;background:linear-gradient(160deg,#0b55ff,#fff 75%) fixed;font-family:system-ui,sans-serif;color:#000;display:flex;justify-content:center}
+main{width:min(94vw,460px);padding:16px 0;text-align:center}
+h1{font-size:2.5rem;color:#fff;margin:.3em}
+button{font:inherit;cursor:pointer;border:0;color:#000}
+button:focus-visible{outline:3px solid #f80;outline-offset:-3px}
+.menu button,#back{display:block;background:#fff;border:2px solid #000;border-radius:8px;padding:10px 24px;font-size:1.2rem}
+.menu button{width:220px;margin:14px auto}
+#grid{display:grid;grid-template-columns:repeat(9,1fr);border:3px solid #000;background:#fff;margin:16px 0}
+#grid button,#pad button{aspect-ratio:1;padding:0;font-size:clamp(1.1rem,6vw,1.8rem)}
+#grid button{background:none;border:solid #000;border-width:0 1px 1px 0}
+#grid button:nth-child(3n):not(:nth-child(9n)){border-right-width:3px}
+#grid button:nth-child(9n){border-right:0}
+#grid button:nth-child(n+19):nth-child(-n+27),#grid button:nth-child(n+46):nth-child(-n+54){border-bottom-width:3px}
+#grid button:nth-child(n+73){border-bottom:0}
+#grid .right{color:#00f}#grid .wrong{color:#d00}#grid .dim{color:#0004}#grid .wrong.dim{color:#d006}
+#pad{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}
+#pad button{background:#fff8;border-radius:6px}
+#pad button[aria-pressed=true]{background:#0b55ff66}
+#pad button:disabled{background:#bbb;color:#777;cursor:default}
+#grid .done{animation:pop .7s ease}
+@keyframes pop{50%{background:#ffd84d;transform:scale(1.18)}}
+#win{position:fixed;inset:0;background:#001a66cc;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:#fff}
+#win h2{font-size:clamp(3rem,15vw,6rem);margin:0 0 24px;animation:zoom .7s cubic-bezier(.2,1.8,.4,1)}
+#win button{background:#fff;border-radius:8px;padding:12px 28px;font-size:1.2rem;z-index:1}
+#win i{position:absolute;top:-20px;width:10px;height:16px;animation:fall 3s linear infinite}
+@keyframes zoom{from{transform:scale(0)}}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}#win i{display:none}}
+[hidden]{display:none!important}
+</style></head><body>
+<main>
+<h1>Sudoku</h1>
+<div id="menu" class="menu"><button data-d="easy">Easy</button><button data-d="medium">Medium</button><button data-d="hard">Hard</button></div>
+<div id="game" hidden><button id="back">← Menu</button><div id="grid"></div><div id="pad"></div><p id="msg" role="status"></p></div>
+</main>
+<div id="win" role="dialog" aria-label="Puzzle solved" hidden><h2>Solved!</h2><button id="again">Back to menu</button></div>
+<script>
+const $=id=>document.getElementById(id);
+const LEVELS={easy:{start:50},medium:{start:17},hard:{start:17,pairs:true}};
+const UNITS=[];
+for(let u=0;u<9;u++){
+  const k=[...Array(9).keys()];
+  UNITS.push(k.map(i=>u*9+i),k.map(i=>i*9+u),k.map(i=>(u/3|0)*27+(u%3)*3+(i/3|0)*9+i%3));
+}
+const PEERS=[...Array(81).keys()].map(c=>new Set(UNITS.filter(u=>u.includes(c)).flat().filter(p=>p!==c)));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const digits=()=>[1,2,3,4,5,6,7,8,9];
+
+function fill(g,c=0){
+  if(c===81)return true;
+  for(const d of shuffle(digits())){
+    if([...PEERS[c]].some(p=>g[p]===d))continue;
+    g[c]=d;
+    if(fill(g,c+1))return true;
+  }
+  g[c]=0;return false;
+}
+
+// Can the puzzle be finished by logic alone (singles, plus naked pairs on Hard)?
+function solvable(puzzle,pairs){
+  const g=Array(81).fill(0), cand=g.map(()=>new Set(digits()));
+  const place=(c,d)=>{g[c]=d;cand[c]=new Set([d]);PEERS[c].forEach(p=>cand[p].delete(d))};
+  puzzle.forEach((d,c)=>{if(d)place(c,d)});
+  let changed=true;
+  while(changed){
+    changed=false;
+    for(let c=0;c<81;c++)if(!g[c]&&cand[c].size===1){place(c,[...cand[c]][0]);changed=true}
+    for(const u of UNITS)for(const d of digits()){
+      const spots=u.filter(c=>cand[c].has(d));
+      if(spots.length===1&&!g[spots[0]]){place(spots[0],d);changed=true}
+    }
+    if(changed||!pairs)continue;
+    for(const u of UNITS){
+      const two=u.filter(c=>!g[c]&&cand[c].size===2);
+      for(const a of two)for(const b of two){
+        if(a>=b||[...cand[a]].some(d=>!cand[b].has(d)))continue;
+        for(const c of u)if(c!==a&&c!==b&&!g[c])for(const d of cand[a])if(cand[c].delete(d))changed=true;
+      }
+    }
+  }
+  return g.every(Boolean);
+}
+
+function makePuzzle({start,pairs}){
+  const solution=Array(81).fill(0);fill(solution);
+  const order=shuffle([...Array(81).keys()]), puzzle=Array(81).fill(0);
+  let n=0;
+  while(n<start){const c=order[n++];puzzle[c]=solution[c]}
+  while(!solvable(puzzle,pairs)){const c=order[n++];puzzle[c]=solution[c]}
+  return {puzzle,solution};
+}
+
+let solution,selected=0,cells=[];
+// Grey out any number that is correctly placed all 9 times; animate it the moment it happens.
+function checkDigits(animate){
+  [...$('pad').children].forEach((b,i)=>{
+    const found=cells.filter((x,c)=>solution[c]===i+1&&x.textContent===String(i+1));
+    const full=found.length===9;
+    if(full&&!b.disabled){
+      if(animate)found.forEach(x=>x.classList.add('done'));
+      if(selected===i+1)selected=0;
+    }
+    b.disabled=full;
+  });
+}
+function highlight(){
+  cells.forEach(b=>b.classList.toggle('dim',!!selected&&b.textContent!==String(selected)));
+  [...$('pad').children].forEach((b,i)=>b.setAttribute('aria-pressed',i+1===selected));
+}
+function start(level){
+  const game=makePuzzle(LEVELS[level]);solution=game.solution;selected=0;
+  $('grid').replaceChildren();$('msg').textContent='Pick a number below, then tap a square.';
+  cells=game.puzzle.map((d,c)=>{
+    const b=document.createElement('button');
+    b.textContent=d||'';
+    b.setAttribute('aria-label',`Row ${(c/9|0)+1}, column ${c%9+1}`);
+    b.onclick=()=>{
+      if(!selected||game.puzzle[c]||b.classList.contains('right'))return;
+      b.textContent=selected;
+      b.className=selected===solution[c]?'right':'wrong';
+      checkDigits(true);
+      highlight();
+      if(cells.every((x,i)=>x.textContent===String(solution[i]))){
+        $('msg').textContent='Solved!';
+        setTimeout(()=>{$('win').hidden=false;$('again').focus()},700);
+      }
+    };
+    $('grid').append(b);return b;
+  });
+  checkDigits(false);highlight();$('menu').hidden=true;$('game').hidden=false;
+}
+digits().forEach(d=>{
+  const b=document.createElement('button');b.textContent=d;
+  b.onclick=()=>{selected=selected===d?0:d;highlight()};
+  $('pad').append(b);
+});
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>start(b.dataset.d));
+for(let i=0;i<80;i++){
+  const c=document.createElement('i');
+  c.style.cssText=`left:${Math.random()*100}%;background:hsl(${Math.random()*360} 90% 60%);animation-delay:${-Math.random()*3}s`;
+  $('win').append(c);
+}
+$('again').onclick=()=>{$('win').hidden=true;$('back').click()};
+$('back').onclick=()=>{$('game').hidden=true;$('menu').hidden=false};
+</script></body></html>
